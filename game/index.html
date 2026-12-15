@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Lanterns — Spot the Difference</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <header id="topbar">
+    <div id="brand">
+      <div id="lantern-mark" aria-hidden="true"><span></span><span></span></div>
+      <div>
+        <h1>Twin Lanterns</h1>
+        <p id="tagline">Spot the difference &middot; three hand-painted scenes</p>
+      </div>
+    </div>
+    <div id="hud" role="status" aria-live="polite">
+      <div class="hud-box" id="hud-level"><label>Scene</label><strong id="level-name">1 · Moonlit Harbor</strong></div>
+      <div class="hud-box accent" id="hud-remaining"><label>Differences left</label><strong><span id="remaining-count">8</span><small id="found-count">found 0 / 8</small></strong></div>
+      <div class="hud-box"><label>Score</label><strong id="score">0</strong></div>
+      <div class="hud-box"><label>Time</label><strong id="timer">0:00</strong></div>
+      <div class="hud-box"><label>Misses</label><strong id="misses">0</strong></div>
+    </div>
+  </header>
+
+  <section id="progress-row" aria-label="Progress">
+    <div id="pips"></div>
+    <div id="message">Click a spot that differs between the two pictures — either side counts.</div>
+    <div id="controls">
+      <button id="hint-btn" type="button">Hint <kbd>H</kbd> <span id="hints-left">×3</span></button>
+      <button id="restart-btn" type="button">Restart <kbd>R</kbd></button>
+      <button id="sound-btn" type="button" aria-pressed="true">Sound on</button>
+    </div>
+  </section>
+
+  <section id="stage">
+    <figure class="panel-wrap">
+      <figcaption><span class="panel-tag">Original</span></figcaption>
+      <canvas id="panel-left" width="560" height="420" tabindex="0" aria-label="Original picture. Use arrow keys to move the crosshair and Enter to mark a difference."></canvas>
+    </figure>
+    <div id="divider" aria-hidden="true"><span>vs</span></div>
+    <figure class="panel-wrap">
+      <figcaption><span class="panel-tag alt">Twin</span></figcaption>
+      <canvas id="panel-right" width="560" height="420" tabindex="0" aria-label="Twin picture with hidden differences."></canvas>
+    </figure>
+
+    <div id="overlay">
+      <div id="overlay-card">
+        <p id="overlay-kicker">A spot-the-difference game</p>
+        <h2 id="overlay-title">Two pictures.<br>Eight secrets.</h2>
+        <p id="overlay-text">Each scene hides <strong>8 differences</strong> — a changed colour, a missing cat,
+          an extra lantern. Click either picture to mark one. Wrong clicks cost 25 points,
+          hints cost 50. Clear all three scenes for the best score.</p>
+        <ul id="howto">
+          <li><kbd>Mouse</kbd> click a difference on either side</li>
+          <li><kbd>←↑↓→</kbd> move the crosshair, <kbd>Enter</kbd> mark it</li>
+          <li><kbd>H</kbd> hint &nbsp;·&nbsp; <kbd>R</kbd> restart scene &nbsp;·&nbsp; <kbd>N</kbd> next scene</li>
+        </ul>
+        <button id="overlay-btn" type="button">Start scene 1 — Moonlit Harbor</button>
+        <p id="overlay-foot">Scene 1 Moonlit Harbor · Scene 2 Forest Tea Party · Scene 3 Rooftop Sky Market</p>
+      </div>
+    </div>
+  </section>
+
+  <footer id="footbar">
+    <span id="scene-dots"></span>
+    <span>Every picture is drawn live by the game's own code — no image files, no network.</span>
+    <span id="best-score"></span>
+  </footer>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
