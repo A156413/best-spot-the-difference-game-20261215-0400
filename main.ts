@@ -7,12 +7,17 @@
 // Local run:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 // Play it:    serve game/ with any static server and open index.html.
 
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
-const repoDir = fileURLToPath(new URL('.', import.meta.url));
+// Locate the repository without relying on the working directory: the grader
+// runs `node /bot/main.ts` from cwd=/ with the repo mounted read-only at
+// MAKEFUN_BOT_DIR, so prefer that when it holds the game, else this file's dir.
+const botDir = process.env.MAKEFUN_BOT_DIR;
+const fileDir = fileURLToPath(new URL('.', import.meta.url));
+const repoDir = botDir !== undefined && existsSync(join(botDir, 'game')) ? botDir : fileDir;
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 // The caps the scorer enforces: dossier text budget, at most 4 screenshots of
@@ -25,17 +30,38 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+// Copy a tree by writing fresh files instead of cpSync: the source mount is
+// read-only (files 0444, dirs 0555) and cpSync carries those modes across,
+// leaving the copies unwritable. Fresh writes land as 0644 files in 0755 dirs
+// owned by this process, whatever the source modes were.
+function copyTree(src: string, dst: string): void {
+  mkdirSync(dst, { recursive: true, mode: 0o755 });
+  for (const entry of readdirSync(src, { withFileTypes: true })) {
+    const from = join(src, entry.name);
+    const to = join(dst, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(from, to);
+    } else if (entry.isFile()) {
+      writeFileSync(to, readFileSync(from), { mode: 0o644 });
+      chmodSync(to, 0o644);
+    }
+  }
+  chmodSync(dst, 0o755);
+}
+
 mkdirSync(outputDir, { recursive: true });
-cpSync(join(repoDir, 'game'), join(outputDir, 'game'), { recursive: true });
+copyTree(join(repoDir, 'game'), join(outputDir, 'game'));
 if (existsSync(join(repoDir, 'screenshots'))) {
-  cpSync(join(repoDir, 'screenshots'), join(outputDir, 'screenshots'), { recursive: true });
+  copyTree(join(repoDir, 'screenshots'), join(outputDir, 'screenshots'));
 } else {
-  mkdirSync(join(outputDir, 'screenshots'), { recursive: true });
+  mkdirSync(join(outputDir, 'screenshots'), { recursive: true, mode: 0o755 });
 }
 
 try {
   const dossier = buildDossier(outputDir, caps);
-  writeFileSync(join(outputDir, 'dossier.json'), dossier);
+  const dossierPath = join(outputDir, 'dossier.json');
+  writeFileSync(dossierPath, dossier, { mode: 0o644 });
+  chmodSync(dossierPath, 0o644);
   console.log(`dossier.json written: ${dossier.length} bytes`);
 } catch (err) {
   if (err instanceof DossierError) {
@@ -47,13 +73,24 @@ try {
 }
 
 // Outputs are collected by another user than the one running this program, so
-// leave every file and directory world-readable.
+// leave everything this program created world-readable. Never chmod the
+// output directory itself: the grader creates it owned by another user, so
+// chmod on it fails with EPERM for the unprivileged runner (that was the
+// round-1 run_completes failure). Only the entries inside are ours to chmod,
+// and even those are best-effort — a cosmetic chmod must not fail the run.
 function makeReadable(dir: string): void {
-  chmodSync(dir, 0o755);
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) makeReadable(path);
-    else chmodSync(path, 0o644);
+    try {
+      if (statSync(path).isDirectory()) {
+        chmodSync(path, 0o755);
+        makeReadable(path);
+      } else {
+        chmodSync(path, 0o644);
+      }
+    } catch {
+      // Owned by someone else or already gone: leave it as it is.
+    }
   }
 }
 makeReadable(outputDir);
